@@ -24,7 +24,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      # npm install, not npm ci: the wasm32-wasi fallbacks that Tailwind and
+      # Rolldown pull in resolve their @emnapi deps only on Linux, so a lockfile
+      # generated on macOS is never "in sync" enough for ci to proceed.
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       # enablement turns Pages on for the repo, so no manual settings step.
       - uses: actions/configure-pages@v5
