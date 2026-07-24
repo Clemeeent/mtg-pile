@@ -1,0 +1,93 @@
+@import 'tailwindcss';
+
+/*
+ * The ramp is split by role, because on a near-black page most "subtle greys"
+ * land far below WCAG AA. Every token from 500 up is safe for text at any size
+ * on any surface below it; 600 and darker are for fills and borders only.
+ *
+ *   950-800  surfaces
+ *   750      decorative dividers (not a UI boundary)
+ *   700      subtle border, active segment fill
+ *   600      interactive control border — >=3:1 on the page (WCAG 1.4.11)
+ *   500-100  text — >=4.5:1 on every surface it sits on (WCAG 1.4.3)
+ */
+@theme {
+  --color-ink-950: #0a0a0c;
+  --color-ink-900: #101014;
+  --color-ink-850: #17171e;
+  --color-ink-800: #1f1f28;
+  --color-ink-750: #2b2b36;
+  --color-ink-700: #3d3d4b;
+  --color-ink-600: #64647a;
+  --color-ink-500: #8a8a9e;
+  --color-ink-400: #a2a2b6;
+  --color-ink-300: #babacb;
+  --color-ink-200: #d6d6e2;
+  --color-ink-100: #ececf3;
+
+  --color-flame-500: #f59e0b;
+  --color-flame-400: #fbbf24;
+
+  --font-mono:
+    ui-monospace, 'SF Mono', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-950);
+  color: var(--color-ink-100);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Number inputs: the spinners steal width and are never used here. */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-flame-500) 35%, transparent);
+}
+
+/* Scrollbars tuned for the long list the user stares at. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-600) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-ink-700);
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--color-ink-600);
+  background-clip: content-box;
+}
+
+@keyframes flash-row {
+  from {
+    background-color: color-mix(in oklab, var(--color-flame-500) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.row-flash {
+  animation: flash-row 900ms ease-out;
+}
