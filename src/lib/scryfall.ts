@@ -23,19 +23,24 @@ let queueTail: Promise<unknown> = Promise.resolve()
 let lastRequestAt = 0
 
 /**
- * Serializes every outbound call through one chain so bursts of keystrokes can
- * never exceed the rate limit, regardless of how many components are asking.
+ * Spaces out when requests are *dispatched*, so bursts of keystrokes can never
+ * exceed the rate limit.
+ *
+ * The queue deliberately chains on dispatch rather than on completion: the set
+ * list is ~600KB, and gating on completion parked every card lookup behind that
+ * download. On a fast connection it is invisible; on a slow one the preview
+ * looks broken for seconds. In-flight requests overlap; only their start times
+ * are rationed.
  */
 function throttle<T>(run: () => Promise<T>): Promise<T> {
-  const result = queueTail.then(async () => {
+  const slot = queueTail.then(async () => {
     const wait = lastRequestAt + MIN_REQUEST_GAP_MS - Date.now()
     if (wait > 0) await new Promise((r) => setTimeout(r, wait))
     lastRequestAt = Date.now()
-    return run()
   })
   // Keep the chain alive even when a link rejects.
-  queueTail = result.catch(() => undefined)
-  return result
+  queueTail = slot.catch(() => undefined)
+  return slot.then(run)
 }
 
 async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {

@@ -65,7 +65,7 @@ export const EntryInput = forwardRef<HTMLInputElement, Props>(function EntryInpu
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={locked ? '348' : 'LTC 348'}
+        placeholder={locked ? '348' : 'LTC348'}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"

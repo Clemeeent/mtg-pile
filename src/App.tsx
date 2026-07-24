@@ -56,8 +56,8 @@ export default function App() {
   /* ---------------------------------------------------------------- lookup */
 
   const parsed = useMemo(
-    () => parseEntryInput(input, setLocked ? setCode : null),
-    [input, setLocked, setCode],
+    () => parseEntryInput(input, setLocked ? setCode : null, sets),
+    [input, setLocked, setCode, sets],
   )
 
   const query = useMemo<LookupQuery | null>(
@@ -416,7 +416,7 @@ export default function App() {
               hint={
                 setLocked && setCode
                   ? 'Type the collector number, then Enter'
-                  : 'Type "SET NUMBER", then Enter'
+                  : 'Type LTC348 or LTC 348, then Enter'
               }
             />
           </div>
