@@ -16,6 +16,8 @@ interface Props {
   onDownloadCsv: () => void
   onCopyText: () => void
   onClearAll: () => void
+  onBackup: () => void
+  onOpenRestore: () => void
 }
 
 export function CollectionPanel({
@@ -31,6 +33,8 @@ export function CollectionPanel({
   onDownloadCsv,
   onCopyText,
   onClearAll,
+  onBackup,
+  onOpenRestore,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -101,7 +105,6 @@ export function CollectionPanel({
           <button
             type="button"
             tabIndex={-1}
-            disabled={empty}
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             className="rounded-lg border border-ink-600 bg-ink-800 px-2.5 py-1 text-xs font-semibold text-ink-200 transition-colors enabled:hover:border-ink-500 enabled:hover:bg-ink-700 disabled:opacity-30"
@@ -113,6 +116,7 @@ export function CollectionPanel({
             <div className="absolute top-full right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-ink-600 bg-ink-800 shadow-xl shadow-black/50">
               <MenuItem
                 label="Download CSV"
+                disabled={empty}
                 hint="Moxfield importer columns"
                 onClick={() => {
                   onDownloadCsv()
@@ -128,13 +132,34 @@ export function CollectionPanel({
                       : 'Copy for Moxfield'
                 }
                 hint="1 Card Name (LTC) 348 *F*"
+                disabled={empty}
                 onClick={onCopyText}
               />
+              <div className="border-t border-ink-600">
+                <MenuItem
+                  label="Back up to file"
+                  hint="Full .json — survives clearing your browser"
+                  disabled={empty}
+                  onClick={() => {
+                    onBackup()
+                    setMenuOpen(false)
+                  }}
+                />
+                <MenuItem
+                  label="Restore…"
+                  hint="From a backup file or an automatic snapshot"
+                  onClick={() => {
+                    onOpenRestore()
+                    setMenuOpen(false)
+                  }}
+                />
+              </div>
               <div className="border-t border-ink-600">
                 <MenuItem
                   label="Clear all"
                   hint={`Deletes all ${entries.length} rows`}
                   danger
+                  disabled={empty}
                   onClick={() => {
                     onClearAll()
                     setMenuOpen(false)
@@ -161,20 +186,23 @@ function MenuItem({
   label,
   hint,
   danger,
+  disabled,
   onClick,
 }: {
   label: string
   hint: string
   danger?: boolean
+  disabled?: boolean
   onClick: () => void
 }) {
   return (
     <button
       type="button"
       tabIndex={-1}
+      disabled={disabled}
       onClick={onClick}
-      className={`block w-full px-3 py-2 text-left transition-colors ${
-        danger ? 'hover:bg-red-950/70' : 'hover:bg-ink-750'
+      className={`block w-full px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+        danger ? 'enabled:hover:bg-red-950/70' : 'enabled:hover:bg-ink-750'
       }`}
     >
       <span className={`block text-xs font-semibold ${danger ? 'text-red-400' : 'text-ink-100'}`}>

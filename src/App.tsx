@@ -3,22 +3,27 @@ import { CardPreview } from './components/CardPreview'
 import { CollectionPanel } from './components/CollectionPanel'
 import { ControlsRow } from './components/ControlsRow'
 import { EntryInput } from './components/EntryInput'
+import { RestoreDialog } from './components/RestoreDialog'
+import type { RestoreMode } from './components/RestoreDialog'
 import { ShortcutList } from './components/ShortcutList'
 import { VoiceButton } from './components/VoiceButton'
 import { queryId, useCardLookup } from './hooks/useCardLookup'
 import type { LookupQuery } from './hooks/useCardLookup'
 import { useSpeechRecognition } from './hooks/useSpeechRecognition'
+import { downloadBackup, mergeEntries } from './lib/backup'
 import { collectionReducer, totalCards } from './lib/collection'
 import { copyText, downloadCsv, toMoxfieldText } from './lib/export'
 import { parseEntryInput } from './lib/parse'
 import { NotFoundError, loadSets, lookupCard } from './lib/scryfall'
 import type { SetInfo } from './lib/scryfall'
 import { defaultSpeechLocale, isUndoUtterance, parseSpokenEntry } from './lib/speech'
-import { loadState, saveState } from './lib/storage'
-import { CONDITIONS } from './types'
+import { loadState, saveState, snapshotNow } from './lib/storage'
+import type { PersistedState } from './lib/storage'
+import { CONDITIONS, entryKeyOf } from './types'
 import type { CardPrinting, LanguageCode, StickyAttributes } from './types'
 
-const initial = loadState()
+const loaded = loadState()
+const initial = loaded.state
 
 /** Feedback for the one status line under the input, typed or spoken alike. */
 type LastAction = { kind: 'ok' | 'bad' | 'info'; text: string } | null
@@ -41,6 +46,16 @@ export default function App() {
   const [lastAction, setLastAction] = useState<LastAction>(null)
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle')
   const [sets, setSets] = useState<Map<string, SetInfo>>(new Map())
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [restoreOpen, setRestoreOpen] = useState(false)
+  // Shown once if this build could not read rows that were already in storage.
+  const [loadWarning, setLoadWarning] = useState<string | null>(
+    loaded.unreadable
+      ? 'Saved data could not be read by this version. Nothing was overwritten — open Export ▸ Restore to recover it.'
+      : loaded.droppedEntries > 0
+        ? `${loaded.droppedEntries} saved row(s) could not be read by this version. The original was kept — open Export ▸ Restore to recover it.`
+        : null,
+  )
 
   // Voice entry is opt-in and intentionally not restored on reload.
   const [voiceEnabled, setVoiceEnabled] = useState(false)
@@ -76,12 +91,31 @@ export default function App() {
 
   /* --------------------------------------------------------- side effects */
 
+  const persisted = useMemo<PersistedState>(
+    () => ({ entries, sticky, setCode, setLocked, speechLocale, collectionCollapsed: collapsed }),
+    [entries, sticky, setCode, setLocked, speechLocale, collapsed],
+  )
+
   useEffect(() => {
-    saveState({ entries, sticky, setCode, setLocked, speechLocale, collectionCollapsed: collapsed })
-  }, [entries, sticky, setCode, setLocked, speechLocale, collapsed])
+    const result = saveState(persisted)
+    setSaveError(result.ok ? null : (result.error ?? 'Could not save.'))
+  }, [persisted])
 
   useEffect(() => {
     loadSets().then(setSets)
+  }, [])
+
+  // The automatic snapshot cadence is coarse; make sure the last state of a
+  // session is always captured, however it ends.
+  const persistedRef = useRef(persisted)
+  persistedRef.current = persisted
+  useEffect(() => {
+    const capture = () => snapshotNow(persistedRef.current)
+    window.addEventListener('pagehide', capture)
+    return () => {
+      window.removeEventListener('pagehide', capture)
+      capture()
+    }
   }, [])
 
   useEffect(() => {
@@ -197,6 +231,25 @@ export default function App() {
     const ok = await copyText(toMoxfieldText(entries))
     setCopyState(ok ? 'done' : 'failed')
   }, [entries])
+
+  const applyRestore = useCallback(
+    (restored: PersistedState, mode: RestoreMode) => {
+      const entriesNext =
+        mode === 'replace' ? restored.entries : mergeEntries(entries, restored.entries, entryKeyOf)
+      dispatch({ type: 'hydrate', entries: entriesNext })
+      setSticky(restored.sticky)
+      setSetCode(restored.setCode)
+      setSetLocked(restored.setLocked)
+      if (restored.speechLocale) setSpeechLocale(restored.speechLocale)
+      setLoadWarning(null)
+      setLastAction({
+        kind: 'ok',
+        text: `restored — ${entriesNext.reduce((n, e) => n + e.quantity, 0)} cards in the list`,
+      })
+      focusInput()
+    },
+    [entries, focusInput],
+  )
 
   const handleClearAll = useCallback(() => {
     if (!confirm(`Delete all ${entries.length} rows? This cannot be undone.`)) return
@@ -357,6 +410,29 @@ export default function App() {
           Pile
         </span>
 
+        {(saveError || loadWarning) && (
+          <div
+            role="alert"
+            className={`mx-auto mb-2 flex w-full max-w-[540px] shrink-0 items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
+              saveError
+                ? 'border-red-700 bg-red-950/50 text-red-200'
+                : 'border-flame-500/50 bg-flame-500/10 text-flame-400'
+            }`}
+          >
+            <span className="flex-1">{saveError ?? loadWarning}</span>
+            {!saveError && (
+              <button
+                type="button"
+                onClick={() => setLoadWarning(null)}
+                aria-label="Dismiss"
+                className="text-ink-400 hover:text-ink-100"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
+
         {/* m-auto rather than justify-center: it centres without clipping the
             top of the stack on short windows. */}
         <div className="m-auto flex w-full flex-col items-center gap-7 py-4">
@@ -456,7 +532,23 @@ export default function App() {
         }}
         onCopyText={handleCopy}
         onClearAll={handleClearAll}
+        onBackup={() => {
+          downloadBackup(persisted)
+          focusInput()
+        }}
+        onOpenRestore={() => setRestoreOpen(true)}
       />
+
+      {restoreOpen && (
+        <RestoreDialog
+          currentTotal={total}
+          onRestore={applyRestore}
+          onClose={() => {
+            setRestoreOpen(false)
+            focusInput()
+          }}
+        />
+      )}
     </div>
   )
 }

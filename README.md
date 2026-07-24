@@ -55,6 +55,26 @@ It parses how collector numbers are actually spoken, not just clean digits:
 Saying a set code overrides the locked set for that one card. Saying "undo" (or "annuler") undoes
 the last add.
 
+## Not losing your collection
+
+Everything lives in `localStorage`, which is per-origin — the dev server and the deployed site
+have **separate** collections, and clearing browser data wipes it.
+
+So the app defends itself:
+
+- **Automatic snapshots** — a rolling set of up to 12, kept while you log, plus one as the page
+  closes. `Export ▸ Restore…` lists them with card counts and timestamps.
+- **Rescue on load** — if a build cannot read rows that are already saved, the original bytes are
+  copied to a snapshot *before* anything is written, and a banner says so. A schema change can
+  never silently eat the pile.
+- **Save failures are reported**, never swallowed. If storage is full the app says so loudly rather
+  than quietly not saving.
+- **Back up to file** — a full `.json` you can keep. Restoring it **merges** by default (higher
+  count per card wins), so re-importing the same backup is a no-op instead of doubling everything.
+
+Snapshots share the browser's storage, so a file backup is still the only thing that survives
+clearing site data or moving between machines.
+
 ## Export
 
 - **Download CSV** — Moxfield importer columns: `Count,Name,Edition,Condition,Language,Foil,Collector Number`
